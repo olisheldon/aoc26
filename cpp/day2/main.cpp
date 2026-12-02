@@ -21,6 +21,13 @@ constexpr std::uint16_t getDistance(std::uint16_t s, std::uint16_t d)
     return d > s ? d - s : N - (s - d);
 }
 
+constexpr char getNextOptimalWaypoint(char waypoint)
+{
+    auto s{WAYPOINTS.find(waypoint)};
+    const auto N{WAYPOINTS.size()};
+    return WAYPOINTS[(s + N - 1) % N];
+}
+
 // what actually is this?
 // it is the distance from going from s to d
 consteval auto Generate2DWaypointMatrix()
@@ -73,6 +80,53 @@ int runtimePart1()
     return distance;
 }
 
+void debugSelection(const std::array<int, WAYPOINTS.size()>& selection)
+{
+    std::cout
+    << "["
+    << selection.at(0) << ", "
+    << selection.at(1) << ", "
+    << selection.at(2) << ", "
+    << selection.at(3) << ", "
+    << selection.at(4) << ", "
+    << selection.at(5)
+    << "]"
+    << std::endl;
+}
+
+int runtimePart2()
+{
+    auto program{parse<char>()};
+
+    int distance{};
+    char waypoint{'r'};
+    std::array<int, WAYPOINTS.size()> targetSelection{};
+    std::array<int, WAYPOINTS.size()> selection{};
+    for (const auto& w : program)
+    {
+        targetSelection[WAYPOINTS.find(w)] += 1;
+    }
+    // debugSelection(targetSelection);
+
+    do
+    {
+        // debugSelection(selection);
+        auto originalWaypoint{waypoint};
+        while(selection[WAYPOINTS.find(waypoint)] == targetSelection[WAYPOINTS.find(waypoint)])
+        {
+            waypoint = getNextOptimalWaypoint(waypoint);
+        }
+        
+        selection[WAYPOINTS.find(waypoint)] += 1;
+        auto d{getDistance(WAYPOINTS.find(originalWaypoint), WAYPOINTS.find(waypoint))};
+        distance += d;
+        // std::print("go from {} to {} costing {}\n", originalWaypoint, waypoint, d);
+    }
+    while (selection != targetSelection);
+
+    return distance;
+}
+
 class Time
 {
 public:
@@ -98,13 +152,26 @@ int main()
     {
         Time time{"constevalPart1"};
         constexpr auto p1 = constevalPart1();
-        std::print("part1: {}\n", p1);
+        static_assert(3585 == p1);
+        std::print("constevalPart1: {}\n", p1);
     }
     std::print("\n");
     {
         Time time{"runtimePart1"};
         const auto p1 = runtimePart1();
-        std::print("part1: {}\n", p1);
+        std::print("runtimePart1: {}\n", p1);
+    }
+
+    // {
+    //     Time time{"constevalPart2"};
+    //     constexpr auto p2 = constevalPart2();
+    //     std::print("part2: {}\n", p2);
+    // }
+    std::print("\n");
+    {
+        Time time{"runtimePart2"};
+        const auto p2 = runtimePart2();
+        std::print("runtimePart2: {}\n", p2);
     }
     
     return 0;

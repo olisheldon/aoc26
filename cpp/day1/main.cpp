@@ -13,12 +13,8 @@ template<typename T>
 std::vector<T> parse()
 {
     std::ifstream file("../../data/day1.txt");
-    std::vector<T> data{};
-    for (auto value : std::ranges::istream_view<T>(file))
-    {
-        data.push_back(value);
-    }
-    return data;
+    return std::ranges::istream_view<T>(file)
+            | std::ranges::to<std::vector<T>>();
 }
 
 template<typename T>
