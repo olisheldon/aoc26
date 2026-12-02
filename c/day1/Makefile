@@ -1,2 +1,2 @@
 main: main.c
-	gcc -Wall -Werror main.c -o main
+	gcc-14 -Wall -Werror main.c -o main

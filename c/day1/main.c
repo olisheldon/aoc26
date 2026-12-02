@@ -6,45 +6,10 @@
 #include <stdint.h>
 #include <math.h>
 #include <string.h>
+#include "arr.h"
 
 #define MAX(a, b) ((a) > (b) ? (a) : (b))
 
-typedef struct {
-    size_t numsCount;
-    size_t capacity;
-} Header;
-
-#define ARR_INIT_CAPACITY 64
-
-#define arr_init(arr, len) \
-    size_t init_capacity = MAX(len, ARR_INIT_CAPACITY); \
-    Header *header = malloc(sizeof(*arr)*init_capacity + sizeof(Header));   \
-    header->numsCount = len;                                                        \
-    header->capacity = init_capacity;                             \
-    arr = (void*)(header + 1); \
-    memset(arr, 0, len);
-    
-
-#define arr_push(arr, x)                                                              \
-    do {                                                                              \
-        if (arr == NULL) {                                                            \
-            Header *header = malloc(sizeof(*arr)*ARR_INIT_CAPACITY + sizeof(Header)); \
-            header->numsCount = 0;                                                        \
-            header->capacity = ARR_INIT_CAPACITY;                                     \
-            arr = (void*)(header + 1);                                                \
-        }                                                                             \
-        Header *header = (Header*)(arr) - 1;                                          \
-        if (header->numsCount >= header->capacity) {                                     \
-            header->capacity *= 2; \
-            header = realloc(header, sizeof(*arr)*header->capacity + sizeof(Header)); \
-            arr = (void*)(header + 1);                                                \
-        } \
-        (arr)[header->numsCount++] = (x);                                                 \
-    } while(0)
-
-#define arr_len(arr) ((Header*)(arr) - 1)->numsCount
-
-#define arr_free(arr) free((Header*)(arr) - 1)
 
 void check(bool condition, const char* func, int line)
 {
@@ -116,35 +81,46 @@ int main()
         maxNum = MAX(maxNum, nums[i]);
     }
 
-    uint32_t *bins = NULL;
-    arr_init(bins, maxNum + 1);
+    uint32_t *numToFreq = NULL; // num to frequency
+    arr_init(numToFreq, maxNum + 1);
     for (size_t i = 0; i < numsCount; i++)
     {
-        bins[nums[i]]++;
+        numToFreq[nums[i]]++;
     }
-    for (size_t i = 0; i < maxNum; i++)
+    for (size_t i = 0; i < arr_len(numToFreq); i++)
     {
-        printf("%li: %u\n", i, bins[i]);
+        printf("%li: %u\n", i, numToFreq[i]);
     }
 
-    // // take the top 3
-    // int resCount = 0;
-    // uint32_t res = 1;
-    // for (size_t num = maxNum; num >= 0; --num)
-    // {
-    //     if (0 != bins[num])
-    //     {
-    //         printf("%li, %u, %u\n", num, bins[num], res);
-    //         res *= num;
-    //         resCount++;
-    //         if (3 == resCount)
-    //         {
-    //             break;
-    //         }
-    //     }
-    // }
+    // how do we know how many to choose?
+    // we need a data structure frequency to arr(nums)
+    uint32_t **freqs = NULL;
+    int maxFreq = 0;
+    arr_max(numToFreq, maxFreq);
+    arr_init(freqs, maxFreq);
+    for (size_t i = 0; i < maxNum + 1; i++)
+    {
 
-    
+    }
+
+    // take the top 3
+    int resCount = 0;
+    uint32_t res = 1;
+    for (size_t num = maxNum; num >= 0; --num)
+    {
+        if (0 != numToFreq[num])
+        {
+            printf("%li, %u, %u\n", num, numToFreq[num], res);
+            res *= num;
+            resCount++;
+            if (3 == resCount)
+            {
+                break;
+            }
+        }
+    }
+
+    // rely on the fact that there should be no ambiguity in choice, so top 3 are either 1,1,1 1,2 2,1 3
     printf("part1: %u\n", res);
     free(nums);
 
