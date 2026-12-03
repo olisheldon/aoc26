@@ -59,6 +59,29 @@ public:
     }
 };
 
+class RotatingKernel : public KernelBase
+{
+public:
+    RotatingKernel(std::uint32_t n)
+    : KernelBase(n)
+    {}
+    CoordsSets getCoordsSets(Point r, Point c) const override
+    {
+        CoordsSets coordsSets{};
+        for (Point k{0}; k < n_; ++k)
+        {
+            coordsSets.push_back({
+                Coord{r,          c + k},
+                Coord{r + k,      c + n_},
+                Coord{r + n_,     c + n_ - k},
+                Coord{r + n_ - k, c}
+            });
+        }
+        return coordsSets;
+    }
+};
+
+template <typename T = Kernel>
 class Grid
 {
 public:
@@ -73,7 +96,7 @@ public:
         std::uint32_t res{};
         for (std::uint32_t kernelSize{1}; kernelSize < std::min(rows_, cols_); ++kernelSize)
         {
-            Kernel kernel{kernelSize};
+            T kernel{kernelSize};
             for (const auto r : std::ranges::iota_view(0u, rows_))
             {
                 for (const auto c : std::ranges::iota_view(0u, cols_))
@@ -136,7 +159,7 @@ private:
 
 int main()
 {
-    Grid grid{};
-    std::print("part1: {}\n", grid.countSquares());
+    std::print("part1: {}\n", Grid().countSquares());
+    std::print("part2: {}\n", Grid<RotatingKernel>().countSquares());
     return 0;
 }
