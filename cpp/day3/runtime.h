@@ -1,157 +1,137 @@
 #ifndef RUNTIME_H
 #define RUNTIME_H
 
-#include <fstream>
-#include <ranges>
-#include <vector>
-#include <cstdint>
-#include <iostream>
-#include <unordered_map>
-#include <print>
-#include <numeric>
-#include <chrono>
 #include <algorithm>
+#include <array>
+#include <concepts>
+#include <cstddef>
+#include <cstdint>
+#include <fstream>
+#include <stdexcept>
+#include <string>
 
-using Point = std::int64_t;
+namespace rt {
 
-struct Coord
-{
-    Point r{};
-    Point c{};
-};
-using Coords = std::vector<Coord>;
-using CoordsSets = std::vector<Coords>;
-
-class KernelBase
-{
-public:
-    KernelBase(std::uint32_t n)
-    : n_(n)
-    {}
-
-protected:
-    Coords getCoords(Point r, Point c) const
+    // Corner positions relative to a kernel's top-left (r, c).
+    struct Offset
     {
-        return {
-            {r, c},
-            {r + n_, c},
-            {r, c + n_},
-            {r + n_, c + n_},
-        };
-    }
-    virtual CoordsSets getCoordsSets(Point r, Point c) const = 0;
+        std::size_t dr{};
+        std::size_t dc{};
+    };
+    using Corners = std::array<Offset, 4>;
 
-std::uint32_t n_;
-};
-
-class Kernel : public KernelBase
-{
-public:
-    Kernel(std::uint32_t n)
-    : KernelBase(n)
-    {}
-    CoordsSets getCoordsSets(Point r, Point c) const override
+    // A kernel policy says how many corner sets a kernel of size n has (steps)
+    // and what the k-th set looks like (corners). No state, no virtuals, no heap.
+    template <typename K>
+    concept KernelPolicy = requires(std::size_t n, std::size_t k)
     {
-        return {getCoords(r, c)};
-    }
-};
+        { K::steps(n) } -> std::convertible_to<std::size_t>;
+        { K::corners(n, k) } -> std::same_as<Corners>;
+    };
 
-class RotatingKernel : public KernelBase
-{
-public:
-    RotatingKernel(std::uint32_t n)
-    : KernelBase(n)
-    {}
-    CoordsSets getCoordsSets(Point r, Point c) const override
+    // Axis-aligned squares only.
+    struct Kernel
     {
-        CoordsSets coordsSets{};
-        for (Point k{0}; k < n_; ++k)
+        static constexpr std::size_t steps(std::size_t) { return 1; }
+        static constexpr Corners corners(std::size_t n, std::size_t)
         {
-            coordsSets.push_back({
-                Coord{r,          c + k},
-                Coord{r + k,      c + n_},
-                Coord{r + n_,     c + n_ - k},
-                Coord{r + n_ - k, c}
-            });
+            return {{ {0, 0}, {n, 0}, {0, n}, {n, n} }};
         }
-        return coordsSets;
-    }
-};
+    };
 
-template <typename T = Kernel>
-class Grid
-{
-public:
-    Grid()
-    : grid_(parse())
-    , rows_(grid_.size())
-    , cols_(grid_.at(0).size())
-    {}
-
-    std::uint32_t countSquares() const 
+    // Axis-aligned (k = 0) plus every tilted square inscribed in the n x n box.
+    struct RotatingKernel
     {
-        std::uint32_t res{};
-        for (std::uint32_t kernelSize{1}; kernelSize < std::min(rows_, cols_); ++kernelSize)
+        static constexpr std::size_t steps(std::size_t n) { return n; }
+        static constexpr Corners corners(std::size_t n, std::size_t k)
         {
-            T kernel{kernelSize};
-            for (const auto r : std::ranges::iota_view(0u, rows_))
+            return {{ {0, k}, {k, n}, {n, n - k}, {n - k, 0} }};
+        }
+    };
+
+    template <KernelPolicy T = Kernel>
+    class Grid
+    {
+    public:
+        explicit Grid(const std::string& path = "../../data/day3.txt")
+        {
+            std::ifstream ifs(path);
+            if (!ifs)
+                throw std::runtime_error("cannot open " + path);
+
+            std::string line;
+            while (std::getline(ifs, line))
             {
-                for (const auto c : std::ranges::iota_view(0u, cols_))
+                if (!line.empty() && line.back() == '\r')
+                    line.pop_back();
+                if (line.empty())
+                    continue;
+                if (cols_ == 0)
+                    cols_ = line.size();
+                else if (line.size() != cols_)
+                    throw std::runtime_error("ragged grid");
+                data_ += line;
+                ++rows_;
+            }
+            if (rows_ == 0)
+                throw std::runtime_error("empty grid");
+        }
+
+        std::uint32_t countSquares() const
+        {
+            const std::size_t limit = std::min(rows_, cols_);   // valid sizes: 1 .. limit-1
+            std::uint32_t res{};
+
+            for (std::size_t n = 1; n < limit; ++n)
+            {
+                for (std::size_t k = 0; k < T::steps(n); ++k)
                 {
-                    for (const auto& coords : kernel.getCoordsSets(r, c))
-                    {
-                        if (inRange(coords))
-                        {
-                            if (isSquare(coords))
-                            {
-                                res += 1;
-                            }
-                        }
-                    }
+                    res += countAt(flatten(T::corners(n, k)), n);
                 }
-
             }
+            return res;
         }
-        return res;
-    }
-    
-protected:
 
-    bool inRange(const Coords& coords) const
-    {
-        return std::ranges::all_of(
-            coords,
-            [this](const auto& coord)
-            {
-                return coord.r >= 0 && coord.r < rows_
-                        && coord.c >= 0 && coord.c < cols_;
-            }
-        );
-    }
+        std::size_t rows() const { return rows_; }
+        std::size_t cols() const { return cols_; }
 
-    bool isSquare(const Coords& coords) const
-    {
-        return std::ranges::all_of(
-            coords,
-            [this](const auto& coord) { return grid_.at(coord.r).at(coord.c) == '#'; }
-        );
-    }
+    private:
+        using Flat = std::array<std::size_t, 4>;
 
-    std::vector<std::string> parse()
-    {
-        std::ifstream ifs("../../data/day3.txt");
-        std::vector<std::string> buf{};
-        std::string line;
-        while (std::getline(ifs, line))
+        // (dr, dc) -> index offset into the row-major buffer.
+        Flat flatten(const Corners& corners) const
         {
-            buf.push_back(line);
+            Flat off{};
+            for (std::size_t i = 0; i < off.size(); ++i)
+                off[i] = corners[i].dr * cols_ + corners[i].dc;
+            return off;
         }
-        return buf;
-    }
-private:
-    const std::vector<std::string> grid_{};
-    const std::uint32_t rows_{};
-    const std::uint32_t cols_{};
-};
+
+        // Slide one corner set over every position where the whole kernel fits.
+        // Bounds are the loop limits, so no per-coordinate range check is needed.
+        std::uint32_t countAt(const Flat& off, std::size_t n) const
+        {
+            std::uint32_t count{};
+            for (std::size_t r = 0; r + n < rows_; ++r)
+            {
+                const char* row = data_.data() + r * cols_;
+                for (std::size_t c = 0; c + n < cols_; ++c)
+                {
+                    const char* p = row + c;
+                    count += (p[off[0]] == '#')
+                        && (p[off[1]] == '#')
+                        && (p[off[2]] == '#')
+                        && (p[off[3]] == '#');
+                }
+            }
+            return count;
+        }
+
+        std::string data_{};   // rows concatenated, stride == cols_
+        std::size_t rows_{};
+        std::size_t cols_{};
+    };
+
+}
 
 #endif // RUNTIME_H

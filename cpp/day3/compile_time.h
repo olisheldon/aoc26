@@ -10,8 +10,6 @@
 #include <string>
 #include <vector>
 
-// Plan: the problem input is NOT baked into the binary.
-//
 // At compile time we generate every kernel (size n = 1 .. CT_MAX_KERNEL) and,
 // for each kernel, its corner checks, stored as (dr, dc) offsets from the
 // kernel's top-left (r, c). None of that depends on the grid.
@@ -20,7 +18,7 @@
 // Bounds checks become loop limits (r + n < rows, c + n < cols).
 
 #ifndef CT_MAX_KERNEL
-#define CT_MAX_KERNEL 150   // largest kernel size in the table; override with -DCT_MAX_KERNEL=...
+#define CT_MAX_KERNEL 150
 #endif
 
 namespace ct
@@ -31,8 +29,8 @@ namespace ct
     // ---- kernel table, generated at compile time ------------------------------
     enum class Mode
     {
-        Axis,     // axis-aligned squares only (Kernel)
-        Rotating  // axis-aligned + all tilted squares (RotatingKernel)
+        Axis, // p1
+        Rotating // p2
     };
 
     struct Offset
@@ -43,13 +41,12 @@ namespace ct
 
     struct Check
     {
-        std::uint16_t n;                 // kernel size
-        std::array<Offset, 4> corners;   // offsets from (r, c)
+        std::uint16_t n; // kernel size
+        std::array<Offset, 4> corners; // offsets from (r, c)
     };
 
     consteval std::size_t checkCount(Mode m)
     {
-        // Axis: one check per size. Rotating: n checks per size (k = 0 .. n-1).
         return (m == Mode::Rotating) ? MAX_KERNEL * (MAX_KERNEL + 1) / 2 : MAX_KERNEL;
     }
 
