@@ -20,11 +20,12 @@ constexpr std::string_view FILENAME{"../data/day3.txt"};
 
 int main()
 {
-    std::print("part1: {}\n", Grid().countSquares());
-    std::print("part2: {}\n", Grid<RotatingKernel>().countSquares());
+    std::println("part1: {}", Grid().countSquares());
+    std::println("part2: {}", Grid<RotatingKernel>().countSquares());
 
-    std::print("consteval part1: {}\n", ct::countSquares<ct::Mode::Axis>());
-    std::print("consteval part2: {}\n", ct::countSquares<ct::Mode::Rotating>());
+    ct::Grid grid;   // or ct::Grid{"path/to/day3.txt"}
+    std::println("consteval part1: {}", grid.countSquares<ct::Mode::Axis>());
+    std::println("consteval part2: {}", grid.countSquares<ct::Mode::Rotating>());
     return 0;
 }
 

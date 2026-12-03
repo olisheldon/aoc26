@@ -5,108 +5,157 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <string_view>
+#include <fstream>
+#include <stdexcept>
+#include <string>
+#include <vector>
 
-// Plan: every kernel check depends only on the kernel size n and the rotation
-// step k, never on the grid contents or on (r, c). So the full table of corner
-// offsets is built at compile time, and at runtime we just slide each entry
-// over the grid. Bounds checks become loop bounds.
+// Plan: the problem input is NOT baked into the binary.
+//
+// At compile time we generate every kernel (size n = 1 .. CT_MAX_KERNEL) and,
+// for each kernel, its corner checks, stored as (dr, dc) offsets from the
+// kernel's top-left (r, c). None of that depends on the grid.
+//
+// At runtime we load the grid, then slide each precomputed check over it.
+// Bounds checks become loop limits (r + n < rows, c + n < cols).
+
+#ifndef CT_MAX_KERNEL
+#define CT_MAX_KERNEL 150   // largest kernel size in the table; override with -DCT_MAX_KERNEL=...
+#endif
 
 namespace ct
 {
 
-// ---- grid, embedded at compile time ---------------------------------------
-inline constexpr char RAW[] = {
-#embed "../../data/day3.txt"
-};
-inline constexpr std::string_view TEXT{RAW, sizeof RAW};
+    inline constexpr std::size_t MAX_KERNEL = CT_MAX_KERNEL;
 
-// STRIDE = bytes per line including the line terminator ('\n' or "\r\n").
-inline constexpr std::size_t STRIDE = TEXT.find('\n') + 1;
-inline constexpr std::size_t COLS   = (STRIDE >= 2 && TEXT[STRIDE - 2] == '\r') ? STRIDE - 2 : STRIDE - 1;
-// Works with or without a trailing newline at the end of the file.
-inline constexpr std::size_t ROWS   = (TEXT.size() + 1) / STRIDE;
-// Kernel sizes run 1 .. MAX_N - 1 (matches the runtime version).
-inline constexpr std::size_t MAX_N  = std::min(ROWS, COLS);
-
-// ---- precomputed kernel checks --------------------------------------------
-enum class Mode
-{
-    Axis,     // plain axis-aligned squares
-    Rotating  // axis-aligned + all tilted squares
-};
-
-struct Check
-{
-    std::size_t n;                    // kernel size, decides the loop bounds
-    std::array<std::size_t, 4> off;   // flattened corner offsets from (r, c)
-};
-
-consteval std::size_t checkCount(Mode m)
-{
-    std::size_t total = 0;
-    for (std::size_t n = 1; n < MAX_N; ++n)
-        total += (m == Mode::Rotating) ? n : 1;
-    return total;
-}
-
-template <Mode M>
-consteval auto makeChecks()
-{
-    std::array<Check, checkCount(M)> out{};
-    std::size_t i = 0;
-
-    auto at = [](std::size_t dr, std::size_t dc) { return dr * STRIDE + dc; };
-
-    for (std::size_t n = 1; n < MAX_N; ++n)
+    // ---- kernel table, generated at compile time ------------------------------
+    enum class Mode
     {
-        // k = 0 is the axis-aligned square, so Rotating is a strict superset.
-        const std::size_t steps = (M == Mode::Rotating) ? n : 1;
-        for (std::size_t k = 0; k < steps; ++k)
-        {
-            out[i++] = Check{
-                n,
-                {
-                    at(0,     k),
-                    at(k,     n),
-                    at(n,     n - k),
-                    at(n - k, 0),
-                }
-            };
-        }
+        Axis,     // axis-aligned squares only (Kernel)
+        Rotating  // axis-aligned + all tilted squares (RotatingKernel)
+    };
+
+    struct Offset
+    {
+        std::uint16_t dr;
+        std::uint16_t dc;
+    };
+
+    struct Check
+    {
+        std::uint16_t n;                 // kernel size
+        std::array<Offset, 4> corners;   // offsets from (r, c)
+    };
+
+    consteval std::size_t checkCount(Mode m)
+    {
+        // Axis: one check per size. Rotating: n checks per size (k = 0 .. n-1).
+        return (m == Mode::Rotating) ? MAX_KERNEL * (MAX_KERNEL + 1) / 2 : MAX_KERNEL;
     }
-    return out;
-}
 
-template <Mode M>
-inline constexpr auto kChecks = makeChecks<M>();
-
-// ---- runtime application --------------------------------------------------
-// Declared constexpr so it can also be evaluated fully at compile time, e.g.
-//   constexpr auto answer = ct::countSquares<ct::Mode::Rotating>();
-// (full compile-time evaluation may need -fconstexpr-steps / -fconstexpr-ops-limit)
-template <Mode M = Mode::Axis>
-constexpr std::uint32_t countSquares()
-{
-    std::uint32_t res{};
-    for (const Check& chk : kChecks<M>)
+    template <Mode M>
+    consteval auto makeChecks()
     {
-        // r + n < ROWS and c + n < COLS replace the per-coordinate range test.
-        for (std::size_t r = 0; r + chk.n < ROWS; ++r)
+        std::array<Check, checkCount(M)> out{};
+        std::size_t i = 0;
+
+        for (std::size_t n = 1; n <= MAX_KERNEL; ++n)   // sorted by n, so runtime can stop early
         {
-            const char* row = RAW + r * STRIDE;
-            for (std::size_t c = 0; c + chk.n < COLS; ++c)
+            const std::size_t steps = (M == Mode::Rotating) ? n : 1;  // k = 0 is the axis-aligned square
+            for (std::size_t k = 0; k < steps; ++k)
             {
-                const char* p = row + c;
-                res += (p[chk.off[0]] == '#')
-                    && (p[chk.off[1]] == '#')
-                    && (p[chk.off[2]] == '#')
-                    && (p[chk.off[3]] == '#');
+                auto o = [](std::size_t dr, std::size_t dc)
+                {
+                    return Offset{static_cast<std::uint16_t>(dr), static_cast<std::uint16_t>(dc)};
+                };
+                out[i++] = Check{
+                    static_cast<std::uint16_t>(n),
+                    {
+                        o(0,     k),
+                        o(k,     n),
+                        o(n,     n - k),
+                        o(n - k, 0),
+                    }
+                };
             }
         }
+        return out;
     }
-    return res;
-}
+
+    template <Mode M>
+    inline constexpr auto kChecks = makeChecks<M>();
+
+    // ---- runtime: load the grid, apply the precomputed checks -----------------
+    class Grid
+    {
+    public:
+        explicit Grid(const std::string& path = "../../data/day3.txt")
+        {
+            std::ifstream ifs(path);
+            if (!ifs)
+                throw std::runtime_error("cannot open " + path);
+
+            std::string line;
+            while (std::getline(ifs, line))
+            {
+                if (!line.empty() && line.back() == '\r')
+                    line.pop_back();
+                if (line.empty())
+                    continue;
+                if (cols_ == 0)
+                    cols_ = line.size();
+                else if (line.size() != cols_)
+                    throw std::runtime_error("ragged grid");
+                data_ += line;
+                ++rows_;
+            }
+            if (rows_ == 0)
+                throw std::runtime_error("empty grid");
+            if (std::min(rows_, cols_) - 1 > MAX_KERNEL)
+                throw std::runtime_error("grid larger than kernel table; raise CT_MAX_KERNEL");
+        }
+
+        template <Mode M = Mode::Axis>
+        std::uint32_t countSquares() const
+        {
+            const std::size_t limit = std::min(rows_, cols_);   // valid sizes: n < limit
+            std::uint32_t res{};
+
+            for (const Check& chk : kChecks<M>)
+            {
+                const std::size_t n = chk.n;
+                if (n >= limit)
+                    break;   // table is sorted by n
+
+                // Flatten the 4 corners for this grid's width (cheap: once per check).
+                std::array<std::size_t, 4> off{};
+                for (std::size_t i = 0; i < 4; ++i)
+                    off[i] = chk.corners[i].dr * cols_ + chk.corners[i].dc;
+
+                for (std::size_t r = 0; r + n < rows_; ++r)
+                {
+                    const char* row = data_.data() + r * cols_;
+                    for (std::size_t c = 0; c + n < cols_; ++c)
+                    {
+                        const char* p = row + c;
+                        res += (p[off[0]] == '#')
+                            && (p[off[1]] == '#')
+                            && (p[off[2]] == '#')
+                            && (p[off[3]] == '#');
+                    }
+                }
+            }
+            return res;
+        }
+
+        std::size_t rows() const { return rows_; }
+        std::size_t cols() const { return cols_; }
+
+    private:
+        std::string data_{};     // rows concatenated, stride == cols_
+        std::size_t rows_{};
+        std::size_t cols_{};
+    };
 
 } // namespace ct
 
