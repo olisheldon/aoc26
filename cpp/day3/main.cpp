@@ -23,14 +23,9 @@ int main()
     std::print("part1: {}\n", Grid().countSquares());
     std::print("part2: {}\n", Grid<RotatingKernel>().countSquares());
 
-    std::print("consteval part1: {}\n", getVal());
-    std::print("consteval part2: {}\n", 0);
+    std::print("consteval part1: {}\n", ct::countSquares<ct::Mode::Axis>());
+    std::print("consteval part2: {}\n", ct::countSquares<ct::Mode::Rotating>());
     return 0;
 }
-
-// what is the plan?
-// speed up execution using compile time for kernel activities
-// -> what we really need is a way to precompute all kernel checks and just apply these at run time
-//    SIMPLE!
 
 

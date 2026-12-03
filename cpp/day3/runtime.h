@@ -1,3 +1,6 @@
+#ifndef RUNTIME_H
+#define RUNTIME_H
+
 #include <fstream>
 #include <ranges>
 #include <vector>
@@ -150,3 +153,5 @@ private:
     const std::uint32_t rows_{};
     const std::uint32_t cols_{};
 };
+
+#endif // RUNTIME_H
