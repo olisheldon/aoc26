@@ -20,10 +20,10 @@ void check(bool condition, const char* func, int line)
     exit(EXIT_FAILURE);
 }
 
-int32_t *parse_int32s(const char *s, size_t *numsCount)
+int64_t *parse_int32s(const char *s, size_t *numsCount)
 {
     size_t cap = 64, n = 0;
-    int32_t *arr = malloc(cap * sizeof *arr);
+    int64_t *arr = malloc(cap * sizeof *arr);
     if (!arr) return NULL;
 
     const char *p = s;
@@ -40,16 +40,22 @@ int32_t *parse_int32s(const char *s, size_t *numsCount)
         }
         if (n == cap) {               /* grow the array */
             cap *= 2;
-            int32_t *tmp = realloc(arr, cap * sizeof *arr);
+            int64_t *tmp = realloc(arr, cap * sizeof *arr);
             if (!tmp) { free(arr); return NULL; }
             arr = tmp;
         }
-        arr[n++] = (int32_t)v;
+        arr[n++] = (int64_t)v;
         p = end;
     }
     *numsCount = n;
     return arr;
 }
+
+typedef struct
+{
+    int64_t value;
+    int64_t value;
+} Entry;
 
 int main()
 {
@@ -71,17 +77,17 @@ int main()
     fclose(file);
 
     size_t numsCount = 0;
-    int32_t *nums = parse_int32s(buffer, &numsCount);
+    int64_t *nums = parse_int32s(buffer, &numsCount);
     free(buffer);
     if (!nums) return 1;
 
-    uint32_t maxNum = 0;
+    int64_t maxNum = 0;
     for (size_t i = 0; i < numsCount; ++i)
     {
         maxNum = MAX(maxNum, nums[i]);
     }
 
-    uint32_t *numToFreq = NULL; // num to frequency
+    int64_t *numToFreq = NULL; // num to frequency
     arr_init(numToFreq, maxNum + 1);
     for (size_t i = 0; i < numsCount; i++)
     {
@@ -89,39 +95,39 @@ int main()
     }
     for (size_t i = 0; i < arr_len(numToFreq); i++)
     {
-        printf("%li: %u\n", i, numToFreq[i]);
+        printf("%li: %lu\n", i, numToFreq[i]);
     }
 
     // how do we know how many to choose?
     // we need a data structure frequency to arr(nums)
-    uint32_t **freqs = NULL;
+    int64_t **freqs = NULL;
     int maxFreq = 0;
     arr_max(numToFreq, maxFreq);
     arr_init(freqs, maxFreq);
-    for (size_t i = 0; i < maxNum + 1; i++)
-    {
+    // for (size_t i = 0; i < maxNum + 1; i++)
+    // {
 
-    }
+    // }
 
     // take the top 3
-    int resCount = 0;
-    uint32_t res = 1;
-    for (size_t num = maxNum; num >= 0; --num)
-    {
-        if (0 != numToFreq[num])
-        {
-            printf("%li, %u, %u\n", num, numToFreq[num], res);
-            res *= num;
-            resCount++;
-            if (3 == resCount)
-            {
-                break;
-            }
-        }
-    }
+    // int resCount = 0;
+    int64_t res = 1;
+    // for (size_t num = maxNum; num >= 0; --num)
+    // {
+    //     if (0 != numToFreq[num])
+    //     {
+    //         printf("%li, %lu, %lu\n", num, numToFreq[num], res);
+    //         res *= num;
+    //         resCount++;
+    //         if (3 == resCount)
+    //         {
+    //             break;
+    //         }
+    //     }
+    // }
 
     // rely on the fact that there should be no ambiguity in choice, so top 3 are either 1,1,1 1,2 2,1 3
-    printf("part1: %u\n", res);
+    printf("part1: %lu\n", res);
     free(nums);
 
     return 0;
