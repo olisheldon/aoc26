@@ -84,6 +84,9 @@ typedef struct {
 #define arr_free(arr)                                                               \
     do { if (arr) free(ARR_HDR(arr)); (arr) = NULL; } while (0)
 
+#define const_arr_free(arr)                                                          \
+    do { if (arr) free(ARR_HDR(arr)); } while (0)
+
 /* ---- mutation ---- */
 #define arr_push(arr, ...)                                                          \
     do {                                                                            \
