@@ -1,13 +1,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <stdbool.h>
-#include <assert.h>
 #include <errno.h>
 #include <stdint.h>
-#include <math.h>
 #include <string.h>
-
-#define MAX(a, b) ((a) > (b) ? (a) : (b))
 
 #define MAX_KEY_VALUE 999
 
@@ -50,31 +46,54 @@ typedef struct
     int64_t count;
 } Entry;
 
+static int cmp_count_desc(const void *a, const void *b)
+{
+    const Entry *x = a;
+    const Entry *y = b;
+
+    // Avoid `y->count - x->count`: it can overflow or wrap for unsigned types.
+    if (x->count < y->count) return 1;
+    if (x->count > y->count) return -1;
+    return 0;
+}
+
 int main()
 {
     char* buffer = 0;
     long length;
     FILE* file = fopen("../../data/day1.txt", "r");
-    check(file != NULL, "fopen()", __LINE__);
-    int seek = fseek(file, 0, SEEK_END);
-    check(seek == 0, "fseek()", __LINE__);
+    fseek(file, 0, SEEK_END);
     length = ftell (file);
-    seek = fseek(file, 0, SEEK_SET);
-    check(seek == 0, "fseek()", __LINE__);
+    fseek(file, 0, SEEK_SET);
     buffer = malloc(length);
-    check(buffer != NULL, "malloc()", __LINE__);
-    size_t fr = fread(buffer, 1, length, file);
-    check(fr != 0, "fread()", __LINE__);
-    // fwrite(buffer, 1, fr, stdout);
-
+    fread(buffer, 1, length, file);
     fclose(file);
-
-    int64_t arr[MAX_KEY_VALUE];
+    int64_t arr[MAX_KEY_VALUE] = {0};
     size_t numsCount = parseCounter(buffer, arr);
     free(buffer);
-    printf("numsCount: %lu\n", numsCount);
     if (!numsCount) return 1;
 
+    Entry freqs[MAX_KEY_VALUE];
+    for (size_t i = 0; i < MAX_KEY_VALUE; ++i)
+    {
+        freqs[i] = (Entry){
+            .value = i,
+            .count = arr[i],
+        };
+    }
+    qsort(freqs, MAX_KEY_VALUE, sizeof freqs[0], cmp_count_desc);
+    printf("part1: %lu\n", freqs[0].value * freqs[1].value * freqs[2].value);
 
+    int64_t res = 1;
+    size_t count = 0;
+    for (size_t i = MAX_KEY_VALUE; i-- > 0 && count < 3; )
+    {
+        if (freqs[i].count > 0)
+        {
+            res *= freqs[i].value;
+            ++count;
+        }
+    }
+    printf("part2: %lu\n", res);
     return 0;
 }
