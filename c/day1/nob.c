@@ -49,5 +49,10 @@ int main(int argc, char **argv)
     // nob_cmd_run() automatically resets the cmd array, so you can nob_cmd_append() more strings
     // into it.
 
+    Nob_Cmd runCmd = {0};
+    nob_cmd_append(&runCmd, "./main");
+    if (!nob_cmd_run(&runCmd)) return 1;
+
+
     return 0;
 }

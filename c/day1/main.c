@@ -6,9 +6,10 @@
 #include <stdint.h>
 #include <math.h>
 #include <string.h>
-#include "arr.h"
 
 #define MAX(a, b) ((a) > (b) ? (a) : (b))
+
+#define MAX_KEY_VALUE 999
 
 
 void check(bool condition, const char* func, int line)
@@ -20,41 +21,33 @@ void check(bool condition, const char* func, int line)
     exit(EXIT_FAILURE);
 }
 
-int64_t *parse_int32s(const char *s, size_t *numsCount)
+size_t parseCounter(const char *s, int64_t arr[MAX_KEY_VALUE])
 {
-    size_t cap = 64, n = 0;
-    int64_t *arr = malloc(cap * sizeof *arr);
-    if (!arr) return NULL;
+    size_t numsCount = 0;
+    if (!arr) return 0;
 
     const char *p = s;
     for (;;) {
         char *end;
         errno = 0;
-        long v = strtol(p, &end, 10);
+        int64_t v = strtoll(p, &end, 10);
         if (end == p)                 /* no more numbers */
             break;
-        if (errno == ERANGE || v < INT32_MIN || v > INT32_MAX) {
-            fprintf(stderr, "value out of int32 range\n");
-            free(arr);
-            return NULL;
+        if (errno == ERANGE || v < INT64_MIN || v > INT64_MAX) {
+            fprintf(stderr, "value out of int range\n");
+            return 0;
         }
-        if (n == cap) {               /* grow the array */
-            cap *= 2;
-            int64_t *tmp = realloc(arr, cap * sizeof *arr);
-            if (!tmp) { free(arr); return NULL; }
-            arr = tmp;
-        }
-        arr[n++] = (int64_t)v;
+        arr[(int64_t)v] += 1;
+        numsCount += 1;
         p = end;
     }
-    *numsCount = n;
-    return arr;
+    return numsCount;
 }
 
 typedef struct
 {
     int64_t value;
-    int64_t value;
+    int64_t count;
 } Entry;
 
 int main()
@@ -76,59 +69,12 @@ int main()
 
     fclose(file);
 
-    size_t numsCount = 0;
-    int64_t *nums = parse_int32s(buffer, &numsCount);
+    int64_t arr[MAX_KEY_VALUE];
+    size_t numsCount = parseCounter(buffer, arr);
     free(buffer);
-    if (!nums) return 1;
+    printf("numsCount: %lu\n", numsCount);
+    if (!numsCount) return 1;
 
-    int64_t maxNum = 0;
-    for (size_t i = 0; i < numsCount; ++i)
-    {
-        maxNum = MAX(maxNum, nums[i]);
-    }
-
-    int64_t *numToFreq = NULL; // num to frequency
-    arr_init(numToFreq, maxNum + 1);
-    for (size_t i = 0; i < numsCount; i++)
-    {
-        numToFreq[nums[i]]++;
-    }
-    for (size_t i = 0; i < arr_len(numToFreq); i++)
-    {
-        printf("%li: %lu\n", i, numToFreq[i]);
-    }
-
-    // how do we know how many to choose?
-    // we need a data structure frequency to arr(nums)
-    int64_t **freqs = NULL;
-    int maxFreq = 0;
-    arr_max(numToFreq, maxFreq);
-    arr_init(freqs, maxFreq);
-    // for (size_t i = 0; i < maxNum + 1; i++)
-    // {
-
-    // }
-
-    // take the top 3
-    // int resCount = 0;
-    int64_t res = 1;
-    // for (size_t num = maxNum; num >= 0; --num)
-    // {
-    //     if (0 != numToFreq[num])
-    //     {
-    //         printf("%li, %lu, %lu\n", num, numToFreq[num], res);
-    //         res *= num;
-    //         resCount++;
-    //         if (3 == resCount)
-    //         {
-    //             break;
-    //         }
-    //     }
-    // }
-
-    // rely on the fact that there should be no ambiguity in choice, so top 3 are either 1,1,1 1,2 2,1 3
-    printf("part1: %lu\n", res);
-    free(nums);
 
     return 0;
 }
