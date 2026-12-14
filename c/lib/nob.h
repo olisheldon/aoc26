@@ -947,6 +947,7 @@ NOBDEF bool nob_sv_end_with(Nob_String_View sv, const char *cstr);
 NOBDEF bool nob_sv_ends_with_cstr(Nob_String_View sv, const char *cstr);
 NOBDEF bool nob_sv_ends_with(Nob_String_View sv, Nob_String_View suffix);
 NOBDEF bool nob_sv_starts_with(Nob_String_View sv, Nob_String_View prefix);
+NOBDEF bool nob_sv_contains(Nob_String_View haystack, Nob_String_View needle);
 NOBDEF Nob_String_View nob_sv_from_cstr(const char *cstr);
 NOBDEF Nob_String_View nob_sv_from_parts(const char *data, size_t count);
 // nob_sb_to_sv() enables you to just view Nob_String_Builder as Nob_String_View
@@ -2794,6 +2795,23 @@ NOBDEF bool nob_sv_starts_with(Nob_String_View sv, Nob_String_View expected_pref
         return nob_sv_eq(expected_prefix, actual_prefix);
     }
 
+    return false;
+}
+
+NOBDEF bool nob_sv_contains(Nob_String_View haystack, Nob_String_View needle)
+{
+    if (needle.count == 0) return true;
+    if (haystack.count < needle.count) return false;
+
+    for (size_t i = 0; i <= haystack.count - needle.count; ++i)
+    {
+        size_t j = 0;
+        while (j < needle.count && haystack.data[i + j] == needle.data[j])
+        {
+            ++j;
+        }
+        if (j == needle.count) return true;
+    }
     return false;
 }
 
