@@ -38,7 +38,7 @@ int main(int argc, char **argv)
     // Let's append the command line arguments
 #if !defined(_MSC_VER)
     // On POSIX
-    nob_cmd_append(&cmd, "cc", "-Wall", "-Wextra", "-o", BUILD_FOLDER"main", SRC_FOLDER"main.c");
+    nob_cmd_append(&cmd, "cc", "-I../lib", "-Wall", "-Wextra", "-o", BUILD_FOLDER"main", SRC_FOLDER"main.c");
 #else
     // On MSVC
     nob_cmd_append(&cmd, "cl", "-I.", "/Fe:"BUILD_FOLDER"main", SRC_FOLDER"main.c");

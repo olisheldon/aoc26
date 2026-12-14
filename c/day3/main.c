@@ -1,7 +1,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include "arr.h"
+#include "sto.h"
 
 #define TREE '#'
 

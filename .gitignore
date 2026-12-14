@@ -1,3 +1,5 @@
 main
 nob.old
 nob
+*.so
+*.o
