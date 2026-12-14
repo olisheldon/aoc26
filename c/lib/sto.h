@@ -141,46 +141,6 @@ typedef struct {
         printf("]\n");                                                              \
     } while (0)
 
-// SET STUFF
-
-typedef struct {
-    Nob_String_View *arr;
-} SetHeader;
-
-unsigned long djb2(unsigned char *str)
-{
-    unsigned long hash = 5381;
-    int c;
-
-    while (c = *str++)
-        hash = ((hash << 5) + hash) + c; /* hash * 33 + c */
-
-    return hash;
-}
-
-#define SET_FILL_LIMIT 0.5
-
-// queries
-#define SET_HDR(set)  ((SetHeader *)(set) - 1)
-#define set_len(set)  ((set) ? SET_HDR(set)->arr->count : (size_t)0)
-#define set_cap(set)  ((set) ? SET_HDR(set)->arr->capacity : (size_t)0)
-
-
-#define set_init(set, len) arr_init(set, len)
-
-#define set_add(set, ...)
-    do {
-        set_reserve(set, set_size(set) + 1);
-
-    }
-
-#define set_remove
-#define set_contains
-#define set_size
-#define set_capacity
-
-#define set_print
-
 #endif // NOB_H_
 
 #ifdef NOB_IMPLEMENTATION
