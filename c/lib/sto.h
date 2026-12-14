@@ -59,6 +59,14 @@ typedef struct {
         arr_resize(arr, len);                                                       \
     } while (0)
 
+#define arr_fill(arr, val)                                                          \
+    do {                                                                            \
+        for (size_t i = 0; i < arr_len(arr); ++i)                                   \
+        {                                                                           \
+            arr[i] = val;                                                           \
+        }                                                                           \
+    } while (0)
+
 #define arr_clear(arr) do { if (arr) ARR_HDR(arr)->count = 0; } while (0)
 
 #define arr_free(arr)                                                               \
