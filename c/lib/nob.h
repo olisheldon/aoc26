@@ -427,7 +427,9 @@ NOBDEF void nob_dir_entry_close(Nob_Dir_Entry dir);
 // }
 // ```
 #define nob_da_foreach(Type, it, da) for (Type *it = (da)->items; it < (da)->items + (da)->count; ++it)
-#define nob_da_enumerate_foreach(Type, i, it, da) for (size_t i = 0, Type *it = (da)->items; it < (da)->items + (da)->count; ++it, ++i)
+#define nob_da_enumerate_foreach(Type, i, it, da) \
+    for (size_t i = 0; i < (da)->count; ++i) \
+        for (Type *it = &(da)->items[i], *_stop = NULL; !_stop; _stop = (Type *)1)
 
 // The Fixed Array append. `items` fields must be a fixed size array. Its size determines the capacity.
 #define nob_fa_append(fa, item) \
