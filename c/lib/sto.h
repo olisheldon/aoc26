@@ -7,6 +7,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include <assert.h>
+#define NOB_IMPLEMENTATION
+#include "nob.h"
 
 typedef struct {
     size_t count;
@@ -142,48 +144,148 @@ typedef struct {
     } while (0)
 
 // SET STUFF
+typedef enum {
+    SLOT_EMPTY = 0,  // zero, so calloc gives us empty slots
+    SLOT_USED,
+    SLOT_TOMB,
+} SlotState;
 
 typedef struct {
-    Nob_String_View *arr;
-} SetHeader;
+    Nob_String_View key;
+    SlotState state;
+} SetSlot;
 
-unsigned long djb2(unsigned char *str)
-{
-    unsigned long hash = 5381;
-    int c;
+typedef struct {
+    SetSlot *slots;
+    size_t count;     // live keys
+    size_t tombs;     // tombstones
+    size_t capacity;  // power of two, or 0
+} Set;
 
-    while (c = *str++)
-        hash = ((hash << 5) + hash) + c; /* hash * 33 + c */
+static uint64_t sv_hash(Nob_String_View sv);
 
-    return hash;
+// Returns the slot holding sv, or NULL if it isn't present.
+// Steps over tombstones, stops only at an empty slot.
+static SetSlot *nob_sv_set_lookup(SetSlot *slots, size_t cap, Nob_String_View sv);
+
+// Returns the slot holding sv if present; otherwise the best place to insert it:
+// the first tombstone on the probe path, or the empty slot that ended the search.
+// Requires cap > 0.
+static SetSlot *nob_sv_set_insert_slot(SetSlot *slots, size_t cap, Nob_String_View sv);
+
+// Rebuild into a table of new_cap slots. Only live keys are copied, so tombstones vanish.
+static void nob_sv_set_rehash(Set *s, size_t new_cap);
+
+// Returns true if newly added, false if already present.
+bool nob_sv_set_add(Set *s, Nob_String_View sv);
+
+bool nob_sv_set_contains(Set *s, Nob_String_View sv);
+
+// Returns true if removed, false if it was not present.
+bool nob_sv_set_remove(Set *s, Nob_String_View sv);
+
+void nob_sv_set_free(Set *s);
+
+
+#endif // STO_H_
+
+#ifdef STO_IMPLEMENTATION
+
+
+
+static uint64_t sv_hash(Nob_String_View sv) {
+    uint64_t h = 14695981039346656037ull;
+    for (size_t i = 0; i < sv.count; i++) {
+        h ^= (unsigned char)sv.data[i];
+        h *= 1099511628211ull;
+    }
+    return h;
 }
 
-#define SET_FILL_LIMIT 0.5
+// Returns the slot holding sv, or NULL if it isn't present.
+// Steps over tombstones, stops only at an empty slot.
+static SetSlot *nob_sv_set_lookup(SetSlot *slots, size_t cap, Nob_String_View sv) {
+    if (cap == 0) return NULL;
+    size_t i = sv_hash(sv) & (cap - 1);
+    while (slots[i].state != SLOT_EMPTY) {
+        if (slots[i].state == SLOT_USED && nob_sv_eq(slots[i].key, sv)) {
+            return &slots[i];
+        }
+        i = (i + 1) & (cap - 1);
+    }
+    return NULL;
+}
 
-// queries
-#define SET_HDR(set)  ((SetHeader *)(set) - 1)
-#define set_len(set)  ((set) ? SET_HDR(set)->arr->count : (size_t)0)
-#define set_cap(set)  ((set) ? SET_HDR(set)->arr->capacity : (size_t)0)
+// Returns the slot holding sv if present; otherwise the best place to insert it:
+// the first tombstone on the probe path, or the empty slot that ended the search.
+// Requires cap > 0.
+static SetSlot *nob_sv_set_insert_slot(SetSlot *slots, size_t cap, Nob_String_View sv) {
+    size_t i = sv_hash(sv) & (cap - 1);
+    SetSlot *first_tomb = NULL;
+    while (slots[i].state != SLOT_EMPTY) {
+        if (slots[i].state == SLOT_USED && nob_sv_eq(slots[i].key, sv)) {
+            return &slots[i];
+        }
+        if (slots[i].state == SLOT_TOMB && !first_tomb) {
+            first_tomb = &slots[i];
+        }
+        i = (i + 1) & (cap - 1);
+    }
+    return first_tomb ? first_tomb : &slots[i];
+}
 
+// Rebuild into a table of new_cap slots. Only live keys are copied, so tombstones vanish.
+static void nob_sv_set_rehash(Set *s, size_t new_cap) {
+    SetSlot *new_slots = calloc(new_cap, sizeof *new_slots);
+    for (size_t i = 0; i < s->capacity; i++) {
+        if (s->slots[i].state == SLOT_USED) {
+            *nob_sv_set_insert_slot(new_slots, new_cap, s->slots[i].key) = s->slots[i];
+        }
+    }
+    free(s->slots);
+    s->slots = new_slots;
+    s->capacity = new_cap;
+    s->tombs = 0;
+}
 
-#define set_init(set, len) arr_init(set, len)
-
-#define set_add(set, ...)
-    do {
-        set_reserve(set, set_size(set) + 1);
-
+// Returns true if newly added, false if already present.
+bool nob_sv_set_add(Set *s, Nob_String_View sv) {
+    // Tombstones count towards the load factor: probing treats them as occupied,
+    // and we need at least one truly empty slot for lookups to terminate.
+    if ((s->count + s->tombs + 1) * 2 > s->capacity) {
+        size_t new_cap = s->capacity ? s->capacity : 16;
+        // Only double if live keys need it; otherwise rehash in place to purge tombstones.
+        if ((s->count + 1) * 2 > new_cap) new_cap *= 2;
+        nob_sv_set_rehash(s, new_cap);
     }
 
-#define set_remove
-#define set_contains
-#define set_size
-#define set_capacity
+    SetSlot *slot = nob_sv_set_insert_slot(s->slots, s->capacity, sv);
+    if (slot->state == SLOT_USED) return false;
+    if (slot->state == SLOT_TOMB) s->tombs--;  // reusing a tombstone
+    slot->key = sv;
+    slot->state = SLOT_USED;
+    s->count++;
+    return true;
+}
 
-#define set_print
+bool nob_sv_set_contains(Set *s, Nob_String_View sv) {
+    return nob_sv_set_lookup(s->slots, s->capacity, sv) != NULL;
+}
 
-#endif // NOB_H_
+// Returns true if removed, false if it was not present.
+bool nob_sv_set_remove(Set *s, Nob_String_View sv) {
+    SetSlot *slot = nob_sv_set_lookup(s->slots, s->capacity, sv);
+    if (!slot) return false;
+    slot->key = (Nob_String_View){0};
+    slot->state = SLOT_TOMB;
+    s->count--;
+    s->tombs++;
+    return true;
+}
 
-#ifdef NOB_IMPLEMENTATION
-#define NOB_IMPLEMENTATION
+void nob_sv_set_free(Set *s) {
+    free(s->slots);
+    *s = (Set){0};
+}
 
 #endif // NOB_IMPLEMENTATION

@@ -1,42 +1,23 @@
-#include "sto.h"
-#define NOB_IMPLEMENTATION
+#include <stdbool.h>
+#include <stdint.h>
+#include <stdlib.h>
 #include "nob.h"
+#define STO_IMPLEMENTATION
+#include "sto.h"
 
-
-
+#define num1 "num1"
+#define num2 "num2"
+#define num1again "num1"
+#define num3 "num3"
+#define num4 "num4"
 int main()
 {
-//     int32_t* arr = NULL;
-//     arr_push(arr, 1);
-//     arr_push(arr, 2);
-//     arr_push(arr, 3);
-//     arr_push(arr, 4);
-//     arr_push(arr, 5);
-//     arr_print(arr);
-
-// #define HAYSTACK "this is a sentence"
-// #define NEEDLE "sentencee"
-
-
-//     Nob_String_View haystack = nob_sv_from_cstr(HAYSTACK);
-//     Nob_String_View needle = nob_sv_from_cstr(NEEDLE);
-
-//     if (nob_sv_contains(haystack, needle))
-//     {
-//         printf("haystack contains needle\n");
-//         return 0;
-//     }
-//     printf("haystack does not contain needle\n");
-//     return 1;
-
-
-
-
-    // set interface
-
-    // lets not make it generic, we can just enforce set values to be string_views because that is easy
-    // we could force the user to define a hash function maybe
-
-    
-
+    Set set = {0};
+    nob_sv_set_add(&set, sv_from_cstr(num1));
+    nob_sv_set_add(&set, sv_from_cstr(num2));
+    if (nob_sv_set_contains(&set, sv_from_cstr(num1again))) printf("contains num1again\n");
+    if (nob_sv_set_contains(&set, sv_from_cstr(num1))) printf("contains num1\n");
+    if (!nob_sv_set_contains(&set, sv_from_cstr(num3))) printf("no contains num3\n");
+    nob_sv_set_add(&set, sv_from_cstr(num3));
+    if (nob_sv_set_contains(&set, sv_from_cstr(num3))) printf("contains num3\n");
 }
